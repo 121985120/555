@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Color WinGo — Demo with Sound</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#f59e0b; --muted:#94a3b8;
+      --win:#16a34a; --lose:#ef4444;
+    }
+    *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif}
+    body{margin:0;background:linear-gradient(180deg,#071028 0%, #071b2b 100%);color:#e6eef8;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .wrap{width:100%;max-width:980px;position:relative}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    header img{width:72px;height:72px;border-radius:12px;background:#fff;padding:6px}
+    header h1{font-size:20px;margin:0}
+    .notice{font-size:13px;color:var(--muted);margin-top:4px}
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:18px}
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+    .balance{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .bal-amt{font-weight:700;font-size:20px}
+    .timer{font-size:14px;color:var(--muted)}
+    .bets{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .color-btn{flex:1;padding:12px 10px;border-radius:10px;border:2px solid rgba(255,255,255,0.04);cursor:pointer;text-align:center;font-weight:700}
+    .color-red{background:linear-gradient(180deg,#ff4d4d,#ff2b2b);color:#fff}
+    .color-green{background:linear-gradient(180deg,#34d399,#10b981);color:#012214}
+    .color-violet{background:linear-gradient(180deg,#a78bfa,#7c3aed);color:#fff}
+    .controls{margin-top:12px;display:flex;gap:8px;align-items:center}
+    input[type=number]{width:120px;padding:10px;border-radius:10px;border:none;background:rgba(255,255,255,0.03);color:inherit}
+    button.primary{background:var(--accent);border:none;padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer}
+    .small{font-size:13px;color:var(--muted)}
+    .result{font-size:18px;margin-top:12px;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02)}
+    .history{margin-top:14px;max-height:220px;overflow:auto}
+    .row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,0.03);font-size:14px}
+    .win{color:var(--win);font-weight:700}
+    .lose{color:var(--lose);font-weight:700}
+    footer{margin-top:12px;color:var(--muted);font-size:13px;text-align:center}
+    #soundToggle{
+      position:absolute;top:12px;right:12px;
+      background:rgba(255,255,255,0.08);
+      border:none;color:#fff;border-radius:8px;padding:6px 10px;
+      cursor:pointer;font-size:13px;
+    }
+    @media(max-width:860px){ .grid{grid-template-columns:1fr} header img{width:56px;height:56px} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <button id="soundToggle">🔊 Sound: ON</button>
+    <header>
+      <img src="https://placehold.co/200x200?text=LOGO&font=roboto" alt="Logo">
+      <div>
+        <h1>Color WinGo — Demo</h1>
+        <div class="notice">Demo only — कोई real पैसे नहीं। यह केवल सीखने के लिए है।</div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div class="balance">
+          <div>
+            <div class="small">Your Demo Balance</div>
+            <div class="bal-amt" id="balance">1000</div>
+          </div>
+          <div class="timer">
+            Round ends in <strong id="countdown">30</strong>s
+          </div>
+        </div>
+
+        <div class="small">Choose Color (Multipliers)</div>
+        <div class="bets" id="choices">
+          <div class="color-btn color-red" data-color="red" title="Red — 2x">RED<br><small class="small">2x</small></div>
+          <div class="color-btn color-green" data-color="green" title="Green — 2x">GREEN<br><small class="small">2x</small></div>
+          <div class="color-btn color-violet" data-color="violet" title="Violet — 14x">VIOLET<br><small class="small">14x</small></div>
+        </div>
+
+        <div class="controls">
+          <input id="betAmt" type="number" min="1" step="1" value="10">
+          <button id="placeBet" class="primary">Place Bet</button>
+          <div class="small" style="margin-left:auto">Selected: <span id="selColor">—</span></div>
+        </div>
+
+        <div class="result" id="roundResult">Next result will appear here.</div>
+        <div class="history" id="history"></div>
+        <footer>Odds are demo-only. Violet is high payout but low chance.</footer>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 8px 0">Round Info & Log</h3>
+        <div class="small" id="roundNumber">Round #1</div>
+        <div style="margin-top:14px">
+          <strong>How this demo works</strong>
+          <p class="small">
+            हर 30 सेकंड पर एक random color निकलेगा: Red, Green, या Violet.  
+            Red/Green का multiplier 2x है; Violet का multiplier 14x है.
+          </p>
+        </div>
+        <h4 style="margin-top:12px">Recent Activity</h4>
+        <div id="activity" class="history"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const balanceEl=document.getElementById('balance');
+  const countdownEl=document.getElementById('countdown');
+  const selColorEl=document.getElementById('selColor');
+  const placeBetBtn=document.getElementById('placeBet');
+  const betInput=document.getElementById('betAmt');
+  const choices=document.getElementById('choices');
+  const roundResultEl=document.getElementById('roundResult');
+  const historyEl=document.getElementById('history');
+  const activityEl=document.getElementById('activity');
+  const roundNumberEl=document.getElementById('roundNumber');
+  const soundBtn=document.getElementById('soundToggle');
+
+  let soundOn=true;
+  soundBtn.onclick=()=>{
+    soundOn=!soundOn;
+    soundBtn.textContent=soundOn?"🔊 Sound: ON":"🔇 Sound: OFF";
+  };
+
+  const sounds={
+    click:new Audio("https://cdn.pixabay.com/download/audio/2022/03/15/audio_599ec1e6a4.mp3?filename=button-click-124467.mp3"),
+    win:new Audio("https://cdn.pixabay.com/download/audio/2022/03/15/audio_48ecb8dfb5.mp3?filename=interface-win-1326.mp3"),
+    lose:new Audio("https://cdn.pixabay.com/download/audio/2022/03/15/audio_3110dff9c8.mp3?filename=interface-error-1327.mp3"),
+    violet:new Audio("https://cdn.pixabay.com/download/audio/2022/03/15/audio_0a3b7a35e1.mp3?filename=success-bell-6776.mp3")
+  };
+  function playSound(key){ if(soundOn && sounds[key]){ sounds[key].currentTime=0; sounds[key].play(); } }
+
+  let balance=1000;
+  let selectedColor=null;
+  let betsThisRound=[];
+  let round=1;
+  let roundTime=30;
+  let timer=roundTime;
+  const multipliers={red:2,green:2,violet:14};
+
+  function updateBalanceDisplay(){balanceEl.textContent=balance.toFixed(0);}
+  function logActivity(text){
+    const d=document.createElement('div');
+    d.className='row';
+    d.innerHTML=`<div style="color:var(--muted);font-size:13px">${new Date().toLocaleTimeString()}</div><div>${text}</div>`;
+    activityEl.prepend(d);
+    while(activityEl.children.length>50)activityEl.removeChild(activityEl.lastChild);
+  }
+  function addHistoryEntry(entry){
+    const r=document.createElement('div');
+    r.className='row';
+    r.innerHTML=`<div>${entry.note}</div><div class="${entry.win?'win':'lose'}">${entry.amountText}</div>`;
+    historyEl.prepend(r);
+    while(historyEl.children.length>40)historyEl.removeChild(historyEl.lastChild);
+  }
+
+  updateBalanceDisplay();
+  selColorEl.textContent='—';
+  roundNumberEl.textContent='Round #'+round;
+
+  choices.addEventListener('click',ev=>{
+    const btn=ev.target.closest('.color-btn');
+    if(!btn)return;
+    selectedColor=btn.dataset.color;
+    selColorEl.textContent=selectedColor.toUpperCase();
+    Array.from(choices.children).forEach(c=>c.style.outline=c===btn?'3px solid rgba(255,255,255,0.08)':'none');
+    playSound('click');
+  });
+
+  placeBetBtn.addEventListener('click',()=>{
+    const amt=Math.floor(Number(betInput.value)||0);
+    if(!selectedColor){alert('पहले कोई color चुनो');return;}
+    if(amt<=0){alert('कृपया valid bet amount डालो');return;}
+    if(amt>balance){alert('Balance कम है');return;}
+    balance-=amt;
+    updateBalanceDisplay();
+    betsThisRound.push({color:selectedColor,amount:amt});
+    addHistoryEntry({note:`Bet ${amt} on ${selectedColor.toUpperCase()}`,amountText:`- ${amt}`,win:false});
+    logActivity(`Placed ${amt} on ${selectedColor.toUpperCase()}`);
+    playSound('click');
+  });
+
+  function tick(){
+    countdownEl.textContent=timer;
+    if(timer<=0){resolveRound();timer=roundTime;round++;roundNumberEl.textContent='Round #'+round;}
+    else timer--;
+  }
+
+  function resolveRound(){
+    const r=Math.random()*100;
+    let result;
+    if(r<45)result='red'; else if(r<90)result='green'; else result='violet';
+    roundResultEl.innerHTML=`Result: <strong style="text-transform:uppercase">${result}</strong>`;
+    logActivity(`Round ${round} result: ${result.toUpperCase()}`);
+    if(result==='violet') playSound('violet');
+
+    if(betsThisRound.length===0){
+      addHistoryEntry({note:`No bets placed`,amountText:`-`,win:false});
+    }else{
+      betsThisRound.forEach(b=>{
+        if(b.color===result){
+          const payout=b.amount*multipliers[result];
+          balance+=payout;
+          addHistoryEntry({note:`Won ${multipliers[result]}x on ${result.toUpperCase()}`,amountText:`+ ${payout}`,win:true});
+          logActivity(`User WON ${payout} (bet ${b.amount} on ${b.color})`);
+          playSound('win');
+        }else{
+          addHistoryEntry({note:`Lost ${b.amount} on ${b.color.toUpperCase()}`,amountText:`- ${b.amount}`,win:false});
+          logActivity(`User lost ${b.amount} (bet ${b.color})`);
+          playSound('lose');
+        }
+      });
+    }
+    betsThisRound=[];
+    updateBalanceDisplay();
+    setTimeout(()=>{roundResultEl.innerHTML+=`<div class="small" style="margin-top:8px">Next round starts...</div>`},1200);
+  }
+
+  setInterval(tick,1000);
+  betInput.addEventListener('keydown',e=>{if(e.key==='Enter')placeBetBtn.click();});
+  logActivity('Demo started. Place bets and watch results.');
+})();
+</script>
+</body>
+</html>
